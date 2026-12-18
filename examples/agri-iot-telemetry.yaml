@@ -1,0 +1,62 @@
+# Educational demonstration: simulated agricultural sensor readings.
+# A ClusterIP service exposes the sample only within the Kubernetes cluster.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: iot-telemetry-sample
+  labels:
+    app: iot-telemetry
+data:
+  telemetry.json: |
+    {"sensor_id":"soil-01","temperature_c":27.4,"humidity_pct":61,"simulated":true}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iot-telemetry
+  labels:
+    app: iot-telemetry
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: iot-telemetry
+  template:
+    metadata:
+      labels:
+        app: iot-telemetry
+    spec:
+      containers:
+        - name: telemetry-api
+          image: nginx:stable-alpine
+          ports:
+            - containerPort: 80
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /telemetry.json
+              port: http
+          volumeMounts:
+            - name: sample-data
+              mountPath: /usr/share/nginx/html/telemetry.json
+              subPath: telemetry.json
+              readOnly: true
+      volumes:
+        - name: sample-data
+          configMap:
+            name: iot-telemetry-sample
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: iot-telemetry
+  labels:
+    app: iot-telemetry
+spec:
+  type: ClusterIP
+  selector:
+    app: iot-telemetry
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
